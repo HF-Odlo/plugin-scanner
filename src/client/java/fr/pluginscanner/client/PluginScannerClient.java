@@ -26,6 +26,7 @@ import fr.pluginscanner.client.mixin.ClientPacketListenerAccessor;
 public final class PluginScannerClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
+		VersionQuery.register();
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
 				dispatcher.register(ClientCommands.literal("plugins-scan")
 						.executes(context -> scan(context.getSource()))));
@@ -39,7 +40,13 @@ public final class PluginScannerClient implements ClientModInitializer {
 			return 0;
 		}
 
-		List<DetectedPlugin> plugins = PluginDetector.detect(serverCommands(connection));
+		if (VersionQuery.isRunning()) {
+			source.sendError(Component.literal("Un scan est déjà en cours."));
+			return 0;
+		}
+
+		Set<String> commands = serverCommands(connection);
+		List<DetectedPlugin> plugins = PluginDetector.detect(commands);
 		String brand = connection.serverBrand();
 
 		source.sendFeedback(Component.literal("Serveur : " + (brand == null ? "inconnu" : brand)).withStyle(ChatFormatting.GOLD));
@@ -62,6 +69,7 @@ public final class PluginScannerClient implements ClientModInitializer {
 		source.sendFeedback(Component.literal("[Copier la liste]").withStyle(style -> style
 				.withColor(ChatFormatting.AQUA)
 				.withClickEvent(new ClickEvent.CopyToClipboard(list))));
+		VersionQuery.start(source, connection, commands, plugins);
 		return plugins.size();
 	}
 
